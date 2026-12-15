@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escala OnNet - Seleção de Folga Única</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        onnet: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#2563eb',
+                            600: '#1d4ed8',
+                            700: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .card-transition {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Toast / Notificação Flutuante (Substitui alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Cabeçalho Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- Logo e Título -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                        <i data-lucide="headset" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Escala OnNet</h1>
+                            <span class="px-2 py-0.5 text-xs font-semibold bg-blue-50 text-blue-700 rounded-full border border-blue-200">Call Center</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500">Folga semanal (Seg–Sex) + Escala de Fim de Semana do Supervisor</p>
+                    </div>
+                </div>
+
+                <!-- Seletor de Semana e Ações Rápidas -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button id="btn-clear-week" onclick="handleClearWeekClick()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition cursor-pointer" title="Limpar todas as escolhas">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span id="btn-clear-week-text">Limpar Semana</span>
+                    </button>
+
+                    <button onclick="openWeekendModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition cursor-pointer" title="Subir ou marcar escala de fim de semana do supervisor">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                        <span>Escala FDS (Supervisor)</span>
+                    </button>
+
+                    <button onclick="scrollToSupervisorTable()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition cursor-pointer" title="Ver tabela oficial para enviar ao supervisor">
+                        <i data-lucide="table" class="w-4 h-4"></i>
+                        <span>Tabela Supervisor</span>
+                    </button>
+
+                    <button onclick="copyWhatsAppSummary()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 rounded-xl transition cursor-pointer">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                        <span>Copiar p/ WhatsApp</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Modal / Gaveta para Subir ou Marcar Escala de Fim de Semana do Supervisor -->
+    <div id="weekend-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full overflow-hidden my-auto animate-fade-in">
+            <!-- Cabeçalho do Modal -->
+            <div class="px-5 py-4 bg-gradient-to-r from-slate-900 to-blue-950 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-blue-500/20 rounded-xl border border-blue-400/30">
+                        <i data-lucide="calendar-range" class="w-5 h-5 text-blue-300"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold leading-tight">Escala do Fim de Semana (Supervisor)</h2>
+                        <p class="text-xs text-blue-200">Suba o print/arquivo, cole o texto do grupo ou marque manualmente</p>
+                    </div>
+                </div>
+                <button onclick="closeWeekendModal()" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Corpo do Modal em 2 Colunas -->
+            <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5 max-h-[80vh] overflow-y-auto">
+                <!-- Coluna Esquerda: Upload de Arquivo/Print e Leitor Inteligente de Texto -->
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                            1. Subir Print, PDF ou Planilha CSV do Supervisor
+                        </label>
+                        <div id="dropzone" onclick="document.getElementById('weekend-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 hover:bg-blue-50/40 rounded-xl p-4 text-center cursor-pointer transition">
+                            <input type="file" id="weekend-file-input" accept="image/*,.pdf,.csv,.txt" class="hidden" onchange="handleWeekendFileUpload(event)">
+                            <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-2">
+                                <i data-lucide="file-up" class="w-5 h-5"></i>
+                            </div>
+                            <p class="text-xs sm:text-sm font-semibold text-slate-700">Clique para anexar imagem, PDF ou CSV</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">O print fica visível aqui ao lado para você conferir</p>
+                        </div>
+
+                        <!-- Área de Visualização do Arquivo Anexado -->
+                        <div id="uploaded-file-preview" class="hidden mt-3 bg-slate-100 rounded-xl border border-slate-200 p-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <span id="uploaded-file-name" class="text-xs font-bold text-slate-700 truncate max-w-[220px]">arquivo.png</span>
+                                <button onclick="removeUploadedFile()" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remover
+                                </button>
+                            </div>
+                            <div id="uploaded-file-content" class="max-h-48 overflow-auto rounded-lg bg-white border border-slate-200 flex items-center justify-center">
+                                <!-- Imagem ou resumo do arquivo -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Colar Texto do WhatsApp / E-mail -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="weekend-raw-text" class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                2. Ou cole o texto da escala do WhatsApp
+                            </label>
+                            <button onclick="parseWeekendText()" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Detectar Folgas
+                            </button>
+                        </div>
+                        <textarea id="weekend-raw-text" rows="3" placeholder="Ex: Sábado folga: Mateus e Fabrício&#10;Domingo folga: Ian, Rodolfo e Ryan" class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                        <div class="flex justify-end mt-2">
+                            <button onclick="parseWeekendText()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer">
+                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                                <span>Preencher Automaticamente pelo Texto</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Coluna Direita: Marcação Rápida de Sábado e Domingo -->
+                <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">3. Conferência das Folgas do FDS</h3>
+                                <p class="text-xs text-slate-500">Marque quem estará de <strong>FOLGA</strong> no Sábado e no Domingo:</p>
+                            </div>
+                            <button onclick="clearWeekendSchedule()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 cursor-pointer">
+                                Limpar FDS
+                            </button>
+                        </div>
+
+                        <!-- Tabela Interativa Sábado / Domingo -->
+                        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+                            <div class="grid grid-cols-3 bg-slate-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                <span>Integrante</span>
+                                <span class="text-center">Sábado</span>
+                                <span class="text-center">Domingo</span>
+                            </div>
+                            <div id="weekend-checklist" class="divide-y divide-slate-100">
+                                <!-- Renderizado via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Resumo ao vivo de quem trabalha no FDS -->
+                        <div id="weekend-modal-summary" class="mt-3 p-3 rounded-xl bg-blue-50/70 border border-blue-100 text-xs text-slate-700 space-y-1">
+                            <!-- Renderizado via JS -->
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                        <button onclick="closeWeekendModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>Salvar e Aplicar na Tela</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuração da Nuvem (Para funcionar no celular de todos via Netlify/Vercel) -->
+    <div id="cloud-config-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+            <div class="px-5 py-4 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="cloud-cog" class="w-5 h-5"></i>
+                    <h2 class="text-base font-bold">Sincronizar no Celular (Nuvem Gratuita)</h2>
+                </div>
+                <button onclick="closeCloudConfigModal()" class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-600">
+                <p>Para que as escolhas de <strong>Ian, Rodolfo, Ryan, Mateus e Fabrício</strong> apareçam ao vivo no celular de todos quando você hospedar o site:</p>
+                <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <li>Acesse <strong>console.firebase.google.com</strong> (grátis com conta Google) e crie um projeto.</li>
+                    <li>Crie um banco <strong>Firestore Database</strong> (modo de teste) e ative <strong>Authentication &gt; Anônimo</strong>.</li>
+                    <li>Nas configurações do projeto, crie um app Web (<code>&lt;/&gt;</code>) e cole abaixo o trecho <code>firebaseConfig</code> (ou a URL do seu banco):</li>
+                </ol>
+                <div>
+                    <label for="firebase-config-input" class="block text-xs font-bold text-slate-700 mb-1">Cole o JSON ou código <code>firebaseConfig</code> aqui:</label>
+                    <textarea id="firebase-config-input" rows="5" placeholder='{"apiKey": "AIza...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full rounded-xl border border-slate-300 p-2.5 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <button onclick="clearCustomFirebaseConfig()" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Remover conexão</button>
+                    <button onclick="saveCustomFirebaseConfig()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-sm cursor-pointer">
+                        Salvar e Conectar Nuvem
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Painel Integrado da Escala do Fim de Semana (Supervisor) -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <span class="p-2 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-200">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm font-bold text-slate-800">Escala do Fim de Semana (Definida pelo Supervisor)</h2>
+                            <span id="weekend-status-pill" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">Não importada</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Suba o print/arquivo do supervisor ou marque as folgas de Sábado e Domingo para visualizar junto com a semana.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openWeekendModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>Subir Escala / Print do FDS</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid de Resumo Sábado e Domingo -->
+            <div id="weekend-overview-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                <!-- Renderizado via JS -->
+            </div>
+        </section>
+
+        <!-- Resumo de Vagas da Operação + Trava de 7 Dias -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100 shrink-0">
+                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-bold text-slate-800">Progresso da Escala</span>
+                            <span id="total-progress-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                0 / 5 folgas
+                            </span>
+                            <span id="cloud-sync-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                                Conectando...
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Regra fixa: <strong>1 folga</strong> por pessoa • Máximo <strong>1 pessoa</strong> folgando por dia • Ciclos de <strong>7 dias</strong>.
+                        </p>
+                    </div>
+                </div>
+                <div class="w-full sm:w-64 bg-slate-100 rounded-full h-2.5 overflow-hidden shrink-0">
+                    <div id="total-progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Barra de Controle da Trava Semanal (7 Dias) -->
+            <div id="week-lock-banner" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <!-- Renderizado via JS -->
+            </div>
+        </section>
+
+        <!-- Seletor de Colaborador Ativo (Cards Individuais) -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    1. Selecione quem está escolhendo a folga:
+                </h2>
+                <span id="active-user-hint" class="text-xs font-medium text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
+                    Selecionando para: Ian
+                </span>
+            </div>
+
+            <div id="members-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <!-- Cards dos 5 colaboradores renderizados via JS -->
+            </div>
+        </section>
+
+        <!-- Grade de Dias da Semana (Segunda a Sexta) -->
+        <section>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                    <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                    2. Clique no dia desejado para confirmar a folga (definitivo):
+                </h2>
+                <div class="flex items-center gap-4 text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Livre (1 vaga)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Travado (0 vagas)</span>
+                </div>
+            </div>
+
+            <div id="days-grid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <!-- Cards dos 5 dias úteis renderizados via JS -->
+            </div>
+        </section>
+
+        <!-- TABELA OFICIAL PARA ENVIAR AO SUPERVISOR -->
+        <section id="supervisor-table-section" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg border border-indigo-200">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        </span>
+                        <h3 class="text-base font-bold text-slate-900">Tabela Oficial da Semana (Para Enviar ao Supervisor)</h3>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Visão completa de Segunda a Domingo com status de folga e plantão da equipe.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="copySupervisorTableText()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition cursor-pointer">
+                        <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
+                        <span>Copiar Tabela p/ Supervisor</span>
+                    </button>
+                    <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition cursor-pointer">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Imprimir / Salvar PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabela Responsiva -->
+            <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                        <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+                            <th class="py-3 px-3.5 font-bold">Integrante</th>
+                            <th class="py-3 px-2.5 text-center font-bold">Seg</th>
+                            <th class="py-3 px-2.5 text-center font-bold">Ter</th>
+                            <th class="py-3 px-2.5 text-center font-bold">Qua</th>
+                            <th class="py-3 px-2.5 text-center font-bold">Qui</th>
+                            <th class="py-3 px-2.5 text-center font-bold">Sex</th>
+                            <th class="py-3 px-2.5 text-center font-bold bg-blue-950">Sáb (FDS)</th>
+                            <th class="py-3 px-2.5 text-center font-bold bg-blue-950">Dom (FDS)</th>
+                            <th class="py-3 px-3.5 font-bold">Resumo Folgas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="supervisor-table-body" class="divide-y divide-slate-200 bg-white">
+                        <!-- Renderizado via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Pré-visualização do Resumo para WhatsApp -->
+        <section class="bg-slate-900 text-slate-100 rounded-2xl p-5 shadow-md">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <span class="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
+                        <i data-lucide="message-square" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Prévia da Mensagem para o Grupo (WhatsApp)</h3>
+                        <p class="text-xs text-slate-400">Copie e cole no grupo da equipe para oficializar a escala.</p>
+                    </div>
+                </div>
+                <button onclick="copyWhatsAppSummary()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-emerald-400 hover:bg-emerald-300 rounded-xl transition cursor-pointer">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Copiar Texto</span>
+                </button>
+            </div>
+            <pre id="whatsapp-preview" class="mt-4 text-xs sm:text-sm font-mono text-slate-300 whitespace-pre-wrap leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-800 overflow-x-auto"></pre>
+        </section>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <span>OnNet Telecom • Organização de Folgas Call Center</span>
+            <span>Ian • Rodolfo • Ryan • Mateus • Fabrício</span>
+        </div>
+    </footer>
+
+    <!-- Lógica da Aplicação com Persistência em Nuvem (Firestore) e Trava de 7 Dias -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Definição dos 5 colaboradores
+        const MEMBERS = [
+            { id: 'ian', name: 'Ian', initials: 'IA', bg: 'bg-blue-600', lightBg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
+            { id: 'rodolfo', name: 'Rodolfo', initials: 'RO', bg: 'bg-emerald-600', lightBg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+            { id: 'ryan', name: 'Ryan', initials: 'RY', bg: 'bg-purple-600', lightBg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200' },
+            { id: 'mateus', name: 'Mateus', initials: 'MA', bg: 'bg-amber-600', lightBg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
+            { id: 'fabricio', name: 'Fabrício', initials: 'FA', bg: 'bg-rose-600', lightBg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' }
+        ];
+
+        // Definição dos dias úteis (Segunda a Sexta)
+        const DAYS = [
+            { id: 'seg', name: 'Segunda-feira', short: 'Seg', note: 'Pico pós-FDS' },
+            { id: 'ter', name: 'Terça-feira', short: 'Ter', note: 'Fluxo normal' },
+            { id: 'qua', name: 'Quarta-feira', short: 'Qua', note: 'Fluxo normal' },
+            { id: 'qui', name: 'Quinta-feira', short: 'Qui', note: 'Fluxo normal' },
+            { id: 'sex', name: 'Sexta-feira', short: 'Sex', note: 'Pré-FDS' }
+        ];
+
+        const MAX_OFF_PER_MEMBER = 1;
+        const MAX_OFF_PER_DAY = 1;
+        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+        let clearConfirmTimeout = null;
+        let isConfirmingClear = false;
+
+        // Configuração do Firebase/Firestore para salvar e sincronizar entre os 5 integrantes
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let docRef = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'onnet-escala-app';
+
+        // Estado da Aplicação
+        let state = {
+            selectedMemberId: 'ian',
+            weekStartedAt: Date.now(), // Marca o início da semana atual (trava de 7 dias)
+            schedule: {
+                seg: null,
+                ter: null,
+                qua: null,
+                qui: null,
+                sex: null
+            },
+            weekend: {
+                sabOff: [],
+                domOff: [],
+                rawText: '',
+                fileName: '',
+                fileDataUrl: '',
+                fileType: ''
+            }
+        };
+
+        // Inicializa autenticação e escuta em tempo real do banco de dados
+        async function initCloudSync() {
+            const badge = document.getElementById('cloud-sync-badge');
+            try {
+                // Configuração oficial embutida do projeto escala-onnet
+                const defaultFirebaseConfig = {
+                    apiKey: "AIzaSyDsFUXi2p6UP_zo6L5ZBvM3EB40_bM5q5g",
+                    authDomain: "escala-onnet.firebaseapp.com",
+                    projectId: "escala-onnet",
+                    storageBucket: "escala-onnet.firebasestorage.app",
+                    messagingSenderId: "293404686883",
+                    appId: "1:293404686883:web:01a315bbf59faebfc24f96",
+                    measurementId: "G-W2NXLBWNP3"
+                };
+
+                let firebaseConfig = defaultFirebaseConfig;
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+
+                // Caminho público compartilhado entre Ian, Rodolfo, Ryan, Mateus e Fabrício
+                docRef = doc(db, 'artifacts', appId, 'public', 'data', 'escala_semanal', 'atual');
+
+                onSnapshot(docRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        const remoteData = snapshot.data();
+                        state = {
+                            ...state,
+                            selectedMemberId: state.selectedMemberId, // mantém seleção local de quem está clicando
+                            weekStartedAt: remoteData.weekStartedAt || Date.now(),
+                            schedule: { ...state.schedule, ...(remoteData.schedule || {}) },
+                            weekend: { ...state.weekend, ...(remoteData.weekend || {}) }
+                        };
+                        renderAll();
+                    } else {
+                        // Primeiro acesso: cria o documento inicial na nuvem
+                        saveState();
+                    }
+                    if (badge) {
+                        badge.textContent = 'Salvo na Nuvem • Sincronizado';
+                        badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                    }
+                }, (error) => {
+                    console.error('Erro ao sincronizar escala:', error);
+                    if (badge) {
+                        badge.textContent = 'Erro de Sincronização';
+                        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+                    }
+                });
+            } catch (err) {
+                console.warn('Falha ao iniciar nuvem:', err);
+                if (badge) {
+                    badge.textContent = 'Configurar Nuvem (Clique aqui)';
+                    badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 cursor-pointer';
+                    badge.onclick = openCloudConfigModal;
+                }
+            }
+        }
+
+        // Funções para configurar o Firebase diretamente pelo celular/PC
+        function getSavedFirebaseConfig() {
+            try {
+                const match = document.cookie.split('; ').find(row => row.startsWith('onnet_fb_cfg='));
+                return match ? decodeURIComponent(match.split('=')[1]) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function openCloudConfigModal() {
+            document.getElementById('cloud-config-modal').classList.remove('hidden');
+            const saved = getSavedFirebaseConfig();
+            if (saved) document.getElementById('firebase-config-input').value = saved;
+            lucide.createIcons();
+        }
+
+        function closeCloudConfigModal() {
+            document.getElementById('cloud-config-modal').classList.add('hidden');
+        }
+
+        function saveCustomFirebaseConfig() {
+            const raw = document.getElementById('firebase-config-input').value.trim();
+            if (!raw) {
+                showToast('Cole o código firebaseConfig antes de salvar.', 'warning');
+                return;
+            }
+            try {
+                // Extrai o objeto mesmo se o usuário colar "const firebaseConfig = { ... };"
+                const startIdx = raw.indexOf('{');
+                const endIdx = raw.lastIndexOf('}');
+                if (startIdx === -1 || endIdx === -1) throw new Error('Formato inválido');
+                const objStr = raw.slice(startIdx, endIdx + 1)
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"');
+                const parsed = JSON.parse(objStr);
+                if (!parsed.projectId || !parsed.apiKey) throw new Error('Campos ausentes');
+
+                const jsonString = JSON.stringify(parsed);
+                document.cookie = `onnet_fb_cfg=${encodeURIComponent(jsonString)}; max-age=31536000; path=/`;
+                closeCloudConfigModal();
+                showToast('Configuração salva! Conectando à nuvem...', 'success');
+                setTimeout(() => location.reload(), 600);
+            } catch (e) {
+                showToast('Não foi possível ler o código. Copie exatamente as chaves entre { e } do Firebase.', 'error');
+            }
+        }
+
+        function clearCustomFirebaseConfig() {
+            document.cookie = 'onnet_fb_cfg=; max-age=0; path=/';
+            showToast('Conexão removida.', 'info');
+            setTimeout(() => location.reload(), 500);
+        }
+
+        // Salvar estado na nuvem (Firestore)
+        async function saveState() {
+            if (!db || !currentUser || !docRef) return;
+            try {
+                // Evita estourar limite de 1MB do Firestore caso a imagem seja grande
+                const safeFileDataUrl = (state.weekend.fileDataUrl && state.weekend.fileDataUrl.length < 700000)
+                    ? state.weekend.fileDataUrl
+                    : '';
+
+                await setDoc(docRef, {
+                    weekStartedAt: state.weekStartedAt || Date.now(),
+                    schedule: state.schedule,
+                    weekend: {
+                        ...state.weekend,
+                        fileDataUrl: safeFileDataUrl
+                    },
+                    updatedAt: Date.now()
+                });
+            } catch (e) {
+                console.warn('Não foi possível salvar na nuvem:', e);
+            }
+        }
+
+        // Verifica se a semana atual completou 7 dias (168 horas)
+        function getWeekLockInfo() {
+            const start = state.weekStartedAt || Date.now();
+            const unlockAt = start + SEVEN_DAYS_MS;
+            const now = Date.now();
+            const remainingMs = Math.max(0, unlockAt - now);
+            const allFiveChosen = Object.values(state.schedule).filter(v => v !== null).length === 5;
+            const isExpired = remainingMs === 0;
+
+            const daysLeft = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
+            const hoursLeft = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+
+            return {
+                startDateStr: new Date(start).toLocaleDateString('pt-BR'),
+                unlockDateStr: new Date(unlockAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                isExpired,
+                allFiveChosen,
+                daysLeft,
+                hoursLeft
+            };
+        }
+
+        // Notificação Toast amigável (sem alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Retorna o objeto do dia escolhido por um integrante (ou null se ainda não escolheu)
+        function getMemberDay(memberId) {
+            const dayId = Object.keys(state.schedule).find(d => state.schedule[d] === memberId);
+            return dayId ? DAYS.find(d => d.id === dayId) || null : null;
+        }
+
+        // Selecionar qual colaborador está escolhendo no momento
+        function selectMember(memberId) {
+            state.selectedMemberId = memberId;
+            renderAll();
+        }
+
+        // Confirmar a folga única de forma DEFINITIVA (travada após escolher)
+        function toggleDayOff(dayId) {
+            const member = MEMBERS.find(m => m.id === state.selectedMemberId);
+            const day = DAYS.find(d => d.id === dayId);
+            if (!member || !day) return;
+
+            const occupantId = state.schedule[dayId];
+            const existingDay = getMemberDay(member.id);
+
+            // Bloqueio 1: O colaborador já escolheu sua folga (escolha definitiva na semana)
+            if (existingDay !== null) {
+                showToast(`A escolha de ${member.name} (${existingDay.name}) já está TRAVADA nesta semana e não pode ser alterada.`, 'warning');
+                return;
+            }
+
+            // Bloqueio 2: O dia já está ocupado por outro colega
+            if (occupantId !== null) {
+                const occupant = MEMBERS.find(m => m.id === occupantId);
+                showToast(`${day.name} já está travada para ${occupant ? occupant.name : 'outro colega'}. Escolha um dia livre!`, 'error');
+                return;
+            }
+
+            // Se for a primeira escolha de uma nova semana, registra o carimbo de início dos 7 dias
+            const currentCount = Object.values(state.schedule).filter(v => v !== null).length;
+            if (currentCount === 0) {
+                state.weekStartedAt = Date.now();
+            }
+
+            // Confirma e trava a escolha definitivamente
+            state.schedule[dayId] = member.id;
+            saveState();
+            renderAll();
+
+            showToast(`Escolha confirmada e travada! ${member.name} folga na ${day.name}.`, 'success');
+            autoAdvanceToNextMember();
+        }
+
+        // Avança automaticamente o foco para o próximo integrante que ainda está pendente
+        function autoAdvanceToNextMember() {
+            const nextPending = MEMBERS.find(m => getMemberDay(m.id) === null);
+            if (nextPending) {
+                state.selectedMemberId = nextPending.id;
+                renderAll();
+            }
+        }
+
+        // Confirmação em 2 cliques para iniciar nova semana (só libera após 7 dias ou se ainda não fechou os 5)
+        function handleClearWeekClick() {
+            const lock = getWeekLockInfo();
+            const btn = document.getElementById('btn-clear-week');
+            const btnText = document.getElementById('btn-clear-week-text');
+
+            if (lock.allFiveChosen && !lock.isExpired) {
+                showToast(`Escala fechada e travada por 7 dias! Nova semana libera em ${lock.unlockDateStr} (faltam ${lock.daysLeft}d ${lock.hoursLeft}h).`, 'warning');
+                return;
+            }
+
+            if (!isConfirmingClear) {
+                isConfirmingClear = true;
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-600 rounded-xl transition cursor-pointer shadow-sm';
+                btnText.textContent = 'Confirmar Nova Semana?';
+                showToast('Clique novamente em "Confirmar Nova Semana?" para iniciar um novo ciclo de 7 dias.', 'warning');
+
+                clearConfirmTimeout = setTimeout(() => {
+                    resetClearButton();
+                }, 4000);
+            } else {
+                clearTimeout(clearConfirmTimeout);
+                resetClearButton();
+                clearAll();
+            }
+        }
+
+        function resetClearButton() {
+            isConfirmingClear = false;
+            const btn = document.getElementById('btn-clear-week');
+            const btnText = document.getElementById('btn-clear-week-text');
+            if (btn && btnText) {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition cursor-pointer';
+                btnText.textContent = 'Nova Semana';
+            }
+        }
+
+        // Limpar todas as escolhas e iniciar novo ciclo de 7 dias
+        function clearAll() {
+            state.schedule = { seg: null, ter: null, qua: null, qui: null, sex: null };
+            state.weekStartedAt = Date.now();
+            state.selectedMemberId = MEMBERS[0].id;
+            saveState();
+            renderAll();
+            showToast('Nova semana iniciada! Cada um pode escolher 1 folga.', 'info');
+        }
+
+        function scrollToSupervisorTable() {
+            const el = document.getElementById('supervisor-table-section');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Gera e copia a tabela formatada especialmente para o Supervisor
+        function copySupervisorTableText() {
+            const lock = getWeekLockInfo();
+            let text = `📋 *TABELA DE FOLGAS - EQUIPE CALL CENTER ONNET*\n`;
+            text += `📅 Semana iniciada em: ${lock.startDateStr}\n`;
+            text += `----------------------------------------\n`;
+
+            MEMBERS.forEach(m => {
+                const weekDay = getMemberDay(m.id);
+                const sabOff = state.weekend.sabOff.includes(m.id);
+                const domOff = state.weekend.domOff.includes(m.id);
+
+                const folgasList = [];
+                if (weekDay) folgasList.push(weekDay.name);
+                if (sabOff) folgasList.push('Sábado');
+                if (domOff) folgasList.push('Domingo');
+
+                text += `👤 *${m.name.toUpperCase()}*\n`;
+                text += `   • Folga Semanal: ${weekDay ? weekDay.name : 'Pendente'}\n`;
+                text += `   • Sábado: ${sabOff ? 'FOLGA' : 'Trabalha'}\n`;
+                text += `   • Domingo: ${domOff ? 'FOLGA' : 'Trabalha'}\n`;
+                text += `   • Total de Folgas: ${folgasList.length ? folgasList.join(' + ') : 'Nenhuma'}\n\n`;
+            });
+
+            text += `----------------------------------------\n`;
+            text += `✅ Cobertura Seg a Sex: 4 atendentes online por dia.`;
+
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Tabela do Supervisor copiada! Cole no WhatsApp ou E-mail dele.', 'success');
+            } catch (err) {
+                showToast('Erro ao copiar tabela.', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // --- FUNÇÕES DO MÓDULO DE FIM DE SEMANA (SUPERVISOR) ---
+
+        function openWeekendModal() {
+            document.getElementById('weekend-modal').classList.remove('hidden');
+            document.getElementById('weekend-raw-text').value = state.weekend.rawText || '';
+            renderWeekendModalContent();
+            lucide.createIcons();
+        }
+
+        function closeWeekendModal() {
+            document.getElementById('weekend-modal').classList.add('hidden');
+            renderAll();
+        }
+
+        // Alternar folga de Sábado ou Domingo para um integrante
+        function toggleWeekendOff(memberId, dayKey) {
+            const list = state.weekend[dayKey] || [];
+            const exists = list.includes(memberId);
+            if (exists) {
+                state.weekend[dayKey] = list.filter(id => id !== memberId);
+            } else {
+                state.weekend[dayKey] = [...list, memberId];
+            }
+            saveState();
+            renderWeekendModalContent();
+            renderAll();
+        }
+
+        function clearWeekendSchedule() {
+            state.weekend.sabOff = [];
+            state.weekend.domOff = [];
+            state.weekend.rawText = '';
+            removeUploadedFile(false);
+            saveState();
+            renderWeekendModalContent();
+            renderAll();
+            showToast('Escala do fim de semana limpa.', 'info');
+        }
+
+        // Upload de Print, PDF ou CSV/TXT
+        function handleWeekendFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            state.weekend.fileName = file.name;
+            state.weekend.fileType = file.type;
+
+            // Se for CSV ou TXT, lê o conteúdo e tenta detectar automaticamente
+            if (file.name.endsWith('.csv') || file.name.endsWith('.txt') || file.type.startsWith('text/')) {
+                const textReader = new FileReader();
+                textReader.onload = function(e) {
+                    const content = e.target.result || '';
+                    state.weekend.rawText = content;
+                    state.weekend.fileDataUrl = '';
+                    document.getElementById('weekend-raw-text').value = content;
+                    parseWeekendText();
+                    saveState();
+                    renderWeekendModalContent();
+                    renderAll();
+                };
+                textReader.readAsText(file);
+                return;
+            }
+
+            // Se for Imagem (print) ou PDF, salva DataURL para visualização lado a lado
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                // Limite seguro para localStorage (~2.5MB)
+                if (dataUrl.length < 2800000) {
+                    state.weekend.fileDataUrl = dataUrl;
+                } else {
+                    state.weekend.fileDataUrl = '';
+                    showToast('Arquivo grande anexado apenas nesta sessão (não salvo no cache).', 'warning');
+                }
+                saveState();
+                renderWeekendModalContent();
+                renderAll();
+                showToast(`Arquivo "${file.name}" carregado! Marque as folgas ao lado conferindo o print.`, 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeUploadedFile(notify = true) {
+            state.weekend.fileName = '';
+            state.weekend.fileDataUrl = '';
+            state.weekend.fileType = '';
+            const input = document.getElementById('weekend-file-input');
+            if (input) input.value = '';
+            saveState();
+            renderWeekendModalContent();
+            renderAll();
+            if (notify) showToast('Anexo removido.', 'info');
+        }
+
+        // Parser Inteligente para extrair folgas de Sábado e Domingo do texto colado
+        function parseWeekendText() {
+            const raw = document.getElementById('weekend-raw-text').value.trim();
+            state.weekend.rawText = raw;
+            if (!raw) {
+                showToast('Cole o texto da escala enviada pelo supervisor primeiro.', 'warning');
+                return;
+            }
+
+            const normalize = (str) => str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const lines = raw.split(/\r?\n/);
+
+            let currentContext = null; // 'sab' ou 'dom'
+            const detectedSab = new Set();
+            const detectedDom = new Set();
+
+            const findMembersInLine = (normLine) => {
+                const found = [];
+                MEMBERS.forEach(m => {
+                    const normName = normalize(m.name);
+                    if (normLine.includes(normName)) {
+                        found.push(m.id);
+                    }
+                });
+                return found;
+            };
+
+            lines.forEach(line => {
+                const norm = normalize(line);
+                const hasSab = /\bsab(ado)?\b/.test(norm);
+                const hasDom = /\bdom(ingo)?\b/.test(norm);
+
+                if (hasSab && !hasDom) currentContext = 'sab';
+                else if (hasDom && !hasSab) currentContext = 'dom';
+
+                const isWorkingLine = /(trabalha|plantao|escalado|online|turno)/.test(norm) && !/folga/.test(norm);
+                const membersInLine = findMembersInLine(norm);
+
+                if (membersInLine.length > 0 && currentContext) {
+                    if (isWorkingLine) {
+                        // Se a linha diz quem TRABALHA, quem não está nela FOLGA
+                        MEMBERS.forEach(m => {
+                            if (!membersInLine.includes(m.id)) {
+                                if (currentContext === 'sab') detectedSab.add(m.id);
+                                if (currentContext === 'dom') detectedDom.add(m.id);
+                            }
+                        });
+                    } else {
+                        // Assume que a linha lista quem FOLGA
+                        membersInLine.forEach(id => {
+                            if (currentContext === 'sab') detectedSab.add(id);
+                            if (currentContext === 'dom') detectedDom.add(id);
+                        });
+                    }
+                }
+            });
+
+            if (detectedSab.size > 0 || detectedDom.size > 0) {
+                state.weekend.sabOff = Array.from(detectedSab);
+                state.weekend.domOff = Array.from(detectedDom);
+                saveState();
+                renderWeekendModalContent();
+                renderAll();
+                showToast('Folgas de Sábado e Domingo detectadas! Confira na tabela ao lado.', 'success');
+            } else {
+                saveState();
+                showToast('Não encontrei "Sábado" ou "Domingo" com os nomes no texto. Marque manualmente na tabela ao lado.', 'warning');
+            }
+        }
+
+        // Renderiza o conteúdo interno do Modal do Fim de Semana
+        function renderWeekendModalContent() {
+            const checklist = document.getElementById('weekend-checklist');
+            if (!checklist) return;
+
+            checklist.innerHTML = MEMBERS.map(m => {
+                const isSabOff = state.weekend.sabOff.includes(m.id);
+                const isDomOff = state.weekend.domOff.includes(m.id);
+
+                return `
+                    <div class="grid grid-cols-3 items-center px-3 py-2.5 hover:bg-slate-50 transition">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-md ${m.bg} text-white text-[10px] font-bold flex items-center justify-center">${m.initials}</span>
+                            <span class="text-xs font-bold text-slate-800">${m.name}</span>
+                        </div>
+                        <div class="flex justify-center">
+                            <button type="button" onclick="toggleWeekendOff('${m.id}', 'sabOff')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                isSabOff 
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' 
+                                    : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                            }">
+                                ${isSabOff ? '🏖️ Folga' : '🎧 Trabalha'}
+                            </button>
+                        </div>
+                        <div class="flex justify-center">
+                            <button type="button" onclick="toggleWeekendOff('${m.id}', 'domOff')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                isDomOff 
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' 
+                                    : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                            }">
+                                ${isDomOff ? '🏖️ Folga' : '🎧 Trabalha'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Preview do arquivo anexado
+            const filePreviewBox = document.getElementById('uploaded-file-preview');
+            const fileNameEl = document.getElementById('uploaded-file-name');
+            const fileContentEl = document.getElementById('uploaded-file-content');
+
+            if (state.weekend.fileName) {
+                filePreviewBox.classList.remove('hidden');
+                fileNameEl.textContent = state.weekend.fileName;
+                if (state.weekend.fileDataUrl && state.weekend.fileType.startsWith('image/')) {
+                    fileContentEl.innerHTML = `<img src="${state.weekend.fileDataUrl}" alt="Escala FDS" class="max-h-48 w-auto object-contain">`;
+                } else {
+                    fileContentEl.innerHTML = `<div class="p-4 text-center text-xs text-slate-500 flex items-center gap-2"><i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i> Arquivo anexado: <strong>${state.weekend.fileName}</strong></div>`;
+                }
+            } else {
+                filePreviewBox.classList.add('hidden');
+            }
+
+            // Resumo dentro do modal
+            const sabWorking = MEMBERS.filter(m => !state.weekend.sabOff.includes(m.id)).map(m => m.name);
+            const domWorking = MEMBERS.filter(m => !state.weekend.domOff.includes(m.id)).map(m => m.name);
+            document.getElementById('weekend-modal-summary').innerHTML = `
+                <p><strong>Sábado:</strong> ${sabWorking.length} trabalhando (${sabWorking.join(', ') || 'ninguém'})</p>
+                <p><strong>Domingo:</strong> ${domWorking.length} trabalhando (${domWorking.join(', ') || 'ninguém'})</p>
+            `;
+            lucide.createIcons();
+        }
+
+        // Retorna badge resumido do fim de semana para cada integrante
+        function getMemberWeekendBadge(memberId) {
+            const sabOff = state.weekend.sabOff.includes(memberId);
+            const domOff = state.weekend.domOff.includes(memberId);
+            const hasAnyWeekendConfig = state.weekend.sabOff.length > 0 || state.weekend.domOff.length > 0;
+
+            if (!hasAnyWeekendConfig) return '';
+
+            if (sabOff && domOff) {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">FDS: Folga Sáb e Dom</span>`;
+            }
+            if (sabOff && !domOff) {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">FDS: Folga Sáb • Trab Dom</span>`;
+            }
+            if (!sabOff && domOff) {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">FDS: Trab Sáb • Folga Dom</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">FDS: Trabalha Sáb e Dom</span>`;
+        }
+
+        // Gerar texto formatado para o WhatsApp (inclui Seg-Sex + FDS do Supervisor)
+        function generateWhatsAppText() {
+            let text = `📅 *ESCALA COMPLETA - ONNET CALL CENTER*\n\n`;
+
+            text += `📌 *FOLGAS DA SEMANA (SEG A SEX)*\n`;
+            DAYS.forEach(day => {
+                const offId = state.schedule[day.id];
+                const offMember = MEMBERS.find(m => m.id === offId);
+                const workingNames = MEMBERS.filter(m => m.id !== offId).map(m => m.name);
+
+                text += `*${day.name.toUpperCase()}*\n`;
+                if (offMember) {
+                    text += `🏖️ Folga: *${offMember.name}*\n`;
+                } else {
+                    text += `🏖️ Folga: _Vaga livre_\n`;
+                }
+                text += `🎧 Online (${workingNames.length}): ${workingNames.join(', ')}\n\n`;
+            });
+
+            // Escala do Fim de Semana (Supervisor)
+            const sabOffNames = MEMBERS.filter(m => state.weekend.sabOff.includes(m.id)).map(m => m.name);
+            const sabWorkNames = MEMBERS.filter(m => !state.weekend.sabOff.includes(m.id)).map(m => m.name);
+            const domOffNames = MEMBERS.filter(m => state.weekend.domOff.includes(m.id)).map(m => m.name);
+            const domWorkNames = MEMBERS.filter(m => !state.weekend.domOff.includes(m.id)).map(m => m.name);
+
+            text += `🗓️ *FIM DE SEMANA (ESCALA SUPERVISOR)*\n`;
+            text += `*SÁBADO*\n`;
+            text += `🏖️ Folga: ${sabOffNames.length ? sabOffNames.join(', ') : '_Ninguém marcado_'}\n`;
+            text += `🎧 Plantão (${sabWorkNames.length}): ${sabWorkNames.join(', ')}\n\n`;
+
+            text += `*DOMINGO*\n`;
+            text += `🏖️ Folga: ${domOffNames.length ? domOffNames.join(', ') : '_Ninguém marcado_'}\n`;
+            text += `🎧 Plantão (${domWorkNames.length}): ${domWorkNames.join(', ')}\n\n`;
+
+            text += `✅ *RESUMO INDIVIDUAL:*\n`;
+            MEMBERS.forEach(m => {
+                const chosenDay = getMemberDay(m.id);
+                const fdsList = [];
+                if (state.weekend.sabOff.includes(m.id)) fdsList.push('Sáb');
+                if (state.weekend.domOff.includes(m.id)) fdsList.push('Dom');
+                const fdsStr = fdsList.length ? ` + FDS (${fdsList.join('/')})` : '';
+
+                text += `• ${m.name}: ${chosenDay ? chosenDay.name : 'Sem folga semanal'}${fdsStr}\n`;
+            });
+
+            return text.trim();
+        }
+
+        // Copiar resumo para área de transferência
+        function copyWhatsAppSummary() {
+            const text = generateWhatsAppText();
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Escala copiada! Agora é só colar no grupo do WhatsApp.', 'success');
+            } catch (err) {
+                showToast('Não foi possível copiar automaticamente. Selecione o texto abaixo.', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // Renderizar Cards dos 5 Colaboradores
+        function renderMembers() {
+            const container = document.getElementById('members-grid');
+            const activeMember = MEMBERS.find(m => m.id === state.selectedMemberId);
+            document.getElementById('active-user-hint').textContent = `Selecionando para: ${activeMember ? activeMember.name : ''}`;
+
+            container.innerHTML = MEMBERS.map(member => {
+                const isSelected = member.id === state.selectedMemberId;
+                const chosenDay = getMemberDay(member.id);
+                const isComplete = chosenDay !== null;
+                const weekendBadge = getMemberWeekendBadge(member.id);
+
+                return `
+                    <button onclick="selectMember('${member.id}')" class="card-transition text-left p-4 rounded-2xl border-2 relative overflow-hidden cursor-pointer flex flex-col justify-between gap-2.5 ${
+                        isSelected 
+                            ? 'bg-white border-blue-600 shadow-md shadow-blue-600/10 ring-2 ring-blue-600/15' 
+                            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'
+                    }">
+                        <div class="flex items-center justify-between w-full">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-xl ${member.bg} text-white font-bold text-xs flex items-center justify-center shadow-sm">
+                                    ${member.initials}
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-sm leading-tight">${member.name}</h3>
+                                    <span class="text-[11px] font-medium ${isComplete ? 'text-emerald-600' : 'text-amber-600'}">
+                                        ${isComplete ? 'Folga travada' : 'Aguardando escolha'}
+                                    </span>
+                                </div>
+                            </div>
+                            <span class="text-xs font-extrabold px-2 py-1 rounded-lg ${
+                                isComplete ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'
+                            }">
+                                ${isComplete ? '1/1' : '0/1'}
+                            </span>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 w-full flex flex-col gap-1.5 min-h-[44px]">
+                            <div>
+                                ${chosenDay 
+                                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold ${member.lightBg} ${member.text} border ${member.border}">🔒 ${chosenDay.name}</span>`
+                                    : `<span class="text-xs text-slate-400 italic">Clique para escolher o dia</span>`
+                                }
+                            </div>
+                            ${weekendBadge ? `<div>${weekendBadge}</div>` : ''}
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // Renderizar Cards dos 5 Dias Úteis (Segunda a Sexta)
+        function renderDays() {
+            const container = document.getElementById('days-grid');
+            const activeMember = MEMBERS.find(m => m.id === state.selectedMemberId);
+            const activeMemberDay = activeMember ? getMemberDay(activeMember.id) : null;
+
+            container.innerHTML = DAYS.map(day => {
+                const occupantId = state.schedule[day.id];
+                const occupant = occupantId ? MEMBERS.find(m => m.id === occupantId) : null;
+                const isOccupied = occupant !== null;
+                const isActiveMemberHere = occupantId === state.selectedMemberId;
+
+                const workingMembers = MEMBERS.filter(m => m.id !== occupantId);
+
+                const statusBadge = isOccupied
+                    ? `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">Travado</span>`
+                    : `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">1 vaga livre</span>`;
+
+                let actionBtn = '';
+                if (isActiveMemberHere) {
+                    actionBtn = `
+                        <button disabled class="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center gap-1.5 cursor-not-allowed">
+                            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                            <span>Travada (${activeMember.name})</span>
+                        </button>
+                    `;
+                } else if (isOccupied) {
+                    actionBtn = `
+                        <button disabled class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 flex items-center justify-center gap-1.5 cursor-not-allowed">
+                            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                            <span>Ocupado (${occupant.name})</span>
+                        </button>
+                    `;
+                } else if (activeMemberDay !== null) {
+                    actionBtn = `
+                        <button disabled class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 flex items-center justify-center gap-1.5 cursor-not-allowed">
+                            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                            <span>${activeMember.name} já escolheu</span>
+                        </button>
+                    `;
+                } else {
+                    actionBtn = `
+                        <button onclick="toggleDayOff('${day.id}')" class="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                            <span>Confirmar Folga (${activeMember.name})</span>
+                        </button>
+                    `;
+                }
+
+                return `
+                    <div class="card-transition rounded-2xl border bg-white p-4 flex flex-col justify-between gap-4 shadow-sm ${
+                        isActiveMemberHere ? 'border-blue-500 ring-2 ring-blue-500/15' : 'border-slate-200'
+                    }">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-1">
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-base">${day.name}</h3>
+                                    <span class="text-[11px] text-slate-400 font-medium">${day.note}</span>
+                                </div>
+                                ${statusBadge}
+                            </div>
+
+                            <!-- Quem folga nesse dia -->
+                            <div class="mt-4">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">Folga do dia (Máx. 1):</span>
+                                ${occupant
+                                    ? `
+                                        <div class="flex items-center gap-2.5 p-2.5 rounded-xl ${occupant.lightBg} border ${occupant.border}">
+                                            <span class="w-7 h-7 rounded-lg ${occupant.bg} text-white text-xs font-bold flex items-center justify-center shrink-0">${occupant.initials}</span>
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-bold ${occupant.text} truncate">${occupant.name}</p>
+                                                <p class="text-[10px] text-slate-500">Folga confirmada</p>
+                                            </div>
+                                        </div>
+                                    `
+                                    : `
+                                        <div class="p-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-center">
+                                            <span class="text-xs text-slate-400 italic">Vaga disponível</span>
+                                        </div>
+                                    `
+                                }
+                            </div>
+
+                            <!-- Quem trabalha (4 online) -->
+                            <div class="mt-4">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                                    Trabalhando (${workingMembers.length} online):
+                                </span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${workingMembers.map(wm => `
+                                        <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                            ${wm.name}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100">
+                            ${actionBtn}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Atualizar Barra de Progresso Total, Trava de 7 Dias, Tabela Supervisor e Prévia WhatsApp
+        function renderSummary() {
+            const totalAllocated = Object.values(state.schedule).filter(val => val !== null).length;
+            const percentage = Math.round((totalAllocated / 5) * 100);
+
+            document.getElementById('total-progress-badge').textContent = `${totalAllocated} / 5 folgas`;
+            document.getElementById('total-progress-bar').style.width = `${percentage}%`;
+            
+            if (totalAllocated === 5) {
+                document.getElementById('total-progress-badge').className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                document.getElementById('total-progress-bar').className = 'bg-emerald-500 h-2.5 rounded-full transition-all duration-300';
+            } else {
+                document.getElementById('total-progress-badge').className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700';
+                document.getElementById('total-progress-bar').className = 'bg-blue-600 h-2.5 rounded-full transition-all duration-300';
+            }
+
+            // Banner de controle da regra de 7 dias
+            const lock = getWeekLockInfo();
+            const banner = document.getElementById('week-lock-banner');
+            if (banner) {
+                if (lock.allFiveChosen && !lock.isExpired) {
+                    banner.className = 'p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900';
+                    banner.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                            <span><strong>Escala Oficial Travada por 7 dias:</strong> Todas as 5 folgas foram escolhidas e não podem ser alteradas.</span>
+                        </div>
+                        <span class="font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg shrink-0">
+                            Libera nova semana em: ${lock.unlockDateStr} (${lock.daysLeft}d ${lock.hoursLeft}h)
+                        </span>
+                    `;
+                } else if (lock.allFiveChosen && lock.isExpired) {
+                    banner.className = 'p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-900';
+                    banner.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="unlock" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                            <span><strong>Período de 7 dias concluído!</strong> Já está liberado abrir a escolha da próxima semana.</span>
+                        </div>
+                        <button onclick="handleClearWeekClick()" class="font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg cursor-pointer shrink-0">
+                            Iniciar Nova Semana
+                        </button>
+                    `;
+                } else {
+                    banner.className = 'p-3 rounded-xl bg-blue-50/70 border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700';
+                    banner.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="clock" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                            <span><strong>Janela de Escolha Aberta:</strong> Assim que cada integrante confirmar seu dia, a escolha fica travada até completar 7 dias.</span>
+                        </div>
+                        <span class="font-semibold text-blue-700">Início do ciclo: ${lock.startDateStr}</span>
+                    `;
+                }
+            }
+
+            renderSupervisorTable();
+            document.getElementById('whatsapp-preview').textContent = generateWhatsAppText();
+            renderWeekendOverview();
+        }
+
+        // Renderiza a Tabela Oficial para enviar ao Supervisor
+        function renderSupervisorTable() {
+            const tbody = document.getElementById('supervisor-table-body');
+            if (!tbody) return;
+
+            tbody.innerHTML = MEMBERS.map(m => {
+                const chosenDay = getMemberDay(m.id);
+                const sabOff = state.weekend.sabOff.includes(m.id);
+                const domOff = state.weekend.domOff.includes(m.id);
+
+                const dayCells = DAYS.map(d => {
+                    const isOff = chosenDay && chosenDay.id === d.id;
+                    return isOff
+                        ? `<td class="py-3 px-2.5 text-center bg-emerald-50/80"><span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 text-white">FOLGA</span></td>`
+                        : `<td class="py-3 px-2.5 text-center text-slate-500 text-xs">Trabalha</td>`;
+                }).join('');
+
+                const sabCell = sabOff
+                    ? `<td class="py-3 px-2.5 text-center bg-emerald-50/80"><span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 text-white">FOLGA</span></td>`
+                    : `<td class="py-3 px-2.5 text-center text-slate-600 text-xs font-medium bg-slate-50/50">Trabalha</td>`;
+
+                const domCell = domOff
+                    ? `<td class="py-3 px-2.5 text-center bg-emerald-50/80"><span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 text-white">FOLGA</span></td>`
+                    : `<td class="py-3 px-2.5 text-center text-slate-600 text-xs font-medium bg-slate-50/50">Trabalha</td>`;
+
+                const resumo = [];
+                if (chosenDay) resumo.push(chosenDay.short);
+                if (sabOff) resumo.push('Sáb');
+                if (domOff) resumo.push('Dom');
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-3.5 font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-md ${m.bg} text-white text-[10px] font-bold flex items-center justify-center shrink-0">${m.initials}</span>
+                            <span>${m.name}</span>
+                        </td>
+                        ${dayCells}
+                        ${sabCell}
+                        ${domCell}
+                        <td class="py-3 px-3.5 text-xs font-bold text-slate-700">
+                            ${resumo.length ? resumo.join(' + ') : '<span class="text-slate-400 font-normal">Pendente</span>'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Renderiza o painel de resumo da Escala do Fim de Semana na tela principal
+        function renderWeekendOverview() {
+            const container = document.getElementById('weekend-overview-grid');
+            const pill = document.getElementById('weekend-status-pill');
+            if (!container || !pill) return;
+
+            const hasWeekend = state.weekend.sabOff.length > 0 || state.weekend.domOff.length > 0;
+            const hasImage = Boolean(state.weekend.fileDataUrl && state.weekend.fileType.startsWith('image/'));
+
+            if (hasWeekend || state.weekend.fileName) {
+                pill.textContent = 'Configurada';
+                pill.className = 'px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-700';
+            } else {
+                pill.textContent = 'Aguardando escala';
+                pill.className = 'px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600';
+            }
+
+            const sabOffMembers = MEMBERS.filter(m => state.weekend.sabOff.includes(m.id));
+            const sabWorkMembers = MEMBERS.filter(m => !state.weekend.sabOff.includes(m.id));
+            const domOffMembers = MEMBERS.filter(m => state.weekend.domOff.includes(m.id));
+            const domWorkMembers = MEMBERS.filter(m => !state.weekend.domOff.includes(m.id));
+
+            container.className = `grid grid-cols-1 ${hasImage ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3 mt-3`;
+
+            container.innerHTML = `
+                <!-- Card Sábado -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-blue-600"></span> Sábado (Supervisor)
+                        </span>
+                        <span class="text-[11px] font-semibold text-slate-500">${sabWorkMembers.length} no plantão</span>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-emerald-700">Folga:</span>
+                            ${sabOffMembers.length 
+                                ? sabOffMembers.map(m => `<span class="px-2 py-0.5 rounded-md text-xs font-bold ${m.lightBg} ${m.text} border ${m.border}">${m.name}</span>`).join('')
+                                : '<span class="text-xs text-slate-400 italic">Nenhum marcado</span>'
+                            }
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[11px] font-semibold text-slate-500">Trabalha:</span>
+                            ${sabWorkMembers.map(m => `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-slate-200 text-slate-700">${m.name}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Domingo -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-indigo-600"></span> Domingo (Supervisor)
+                        </span>
+                        <span class="text-[11px] font-semibold text-slate-500">${domWorkMembers.length} no plantão</span>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-emerald-700">Folga:</span>
+                            ${domOffMembers.length 
+                                ? domOffMembers.map(m => `<span class="px-2 py-0.5 rounded-md text-xs font-bold ${m.lightBg} ${m.text} border ${m.border}">${m.name}</span>`).join('')
+                                : '<span class="text-xs text-slate-400 italic">Nenhum marcado</span>'
+                            }
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[11px] font-semibold text-slate-500">Trabalha:</span>
+                            ${domWorkMembers.map(m => `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-slate-200 text-slate-700">${m.name}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+
+                ${hasImage ? `
+                    <!-- Miniatura do Print Anexado -->
+                    <div onclick="openWeekendModal()" class="rounded-xl border border-blue-200 bg-blue-50/40 p-3 flex items-center gap-3 cursor-pointer hover:bg-blue-50 transition">
+                        <img src="${state.weekend.fileDataUrl}" alt="Print da Escala" class="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-blue-800 truncate">${state.weekend.fileName}</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Print do supervisor anexado. Clique para ampliar ou editar.</p>
+                        </div>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        // Renderiza toda a interface
+        function renderAll() {
+            renderMembers();
+            renderDays();
+            renderSummary();
+            lucide.createIcons();
+        }
+
+        // Expor funções no escopo global para os botões onclick do HTML
+        window.selectMember = selectMember;
+        window.toggleDayOff = toggleDayOff;
+        window.handleClearWeekClick = handleClearWeekClick;
+        window.openWeekendModal = openWeekendModal;
+        window.closeWeekendModal = closeWeekendModal;
+        window.toggleWeekendOff = toggleWeekendOff;
+        window.clearWeekendSchedule = clearWeekendSchedule;
+        window.handleWeekendFileUpload = handleWeekendFileUpload;
+        window.removeUploadedFile = removeUploadedFile;
+        window.parseWeekendText = parseWeekendText;
+        window.copyWhatsAppSummary = copyWhatsAppSummary;
+        window.copySupervisorTableText = copySupervisorTableText;
+        window.scrollToSupervisorTable = scrollToSupervisorTable;
+        window.openCloudConfigModal = openCloudConfigModal;
+        window.closeCloudConfigModal = closeCloudConfigModal;
+        window.saveCustomFirebaseConfig = saveCustomFirebaseConfig;
+        window.clearCustomFirebaseConfig = clearCustomFirebaseConfig;
+
+        // Inicialização
+        window.onload = function() {
+            renderAll();
+            initCloudSync();
+        };
+    </script>
+</body>
+</html>
